@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome Activity Tracker",
+  "version": "0.1.0",
+  "description": "Counts how much time you spend on each website",
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
