@@ -3,7 +3,7 @@
   "name": "Chrome Activity Tracker",
   "version": "0.1.0",
   "description": "Counts how much time you spend on each website",
-  "permissions": ["tabs"],
+  "permissions": ["tabs", "storage"],
   "background": {
     "service_worker": "background.js"
   },
