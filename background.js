@@ -12,8 +12,8 @@ async function countTimeUrl(url) {
     if (startTime) {
         const seconds = Math.round((now - startTime)/1000);
 
-        console.log("startTime = ", startTime);
-        console.log("now = ", now);
+        //console.log("startTime = ", startTime);
+        //console.log("now = ", now);
         console.log("seconds = ", seconds);
 
         data[day] = data[day] || {};
@@ -25,34 +25,44 @@ async function countTimeUrl(url) {
 }
 
 async function handleOnUpdated(tabId, changeInfo, tabInfo) {
-    console.log(`Updated tab: ${tabId}`);
-    console.log("changeInfo: ", changeInfo);
-    console.log("tabInfo: ", tabInfo);
-    console.log("tabInfo.url: ", tabInfo.url);
+    // console.log("tabInfo.url: ", tabInfo.url);
 
-    // pb je crois: on update, mais on change le temps avec le nouveau url ?
-    await countTimeUrl(tabInfo.url);
+    // oldTab = { tabId: url }
+    const { oldTab = {} } = await browser.storage.local.get("oldTab"); // change name ?
 
-    // TODO: change oldTab[tabId]
-    // verif les états du code
-    // error handling
+    const oldUrl = oldTab[tabId];
+
+    if (oldUrl) {
+        console.log("handleOnUpdated: oldUrl= ", oldUrl);
+        console.log("handleOnUpdated: newUrl= ", tabInfo.url);
+        await countTimeUrl(oldUrl);
+    }
+
+    oldTab[tabId] = tabInfo.url;
+    await browser.storage.local.set({ oldTab })
+
+    // TODO: error handling
 
 }
 
 async function handleOnActivated(activeInfo) {
     console.log(`Active tab: ${activeInfo.tabId}`);
 
-    // oldTab = { tabId: url }
-    const { oldTab } = await browser.storage.local.get("oldTab");
+    const { oldTabId } = await browser.storage.local.get("oldTabId");
+    console.log("oldTabId, ", oldTabId);
 
-    // get url of old tab
-    if (oldTab) {
-        const url = oldTab[activeInfo.tabId];
-        countTimeUrl(url);
+    if (oldTabId) {
+        console.log(`Previous tab: ${oldTabId}`);
+        const { oldTab = {} } = await browser.storage.local.get("oldTab"); // change name ?
+        const oldUrl = oldTab[oldTabId];
+        if (oldUrl) {
+            console.log("handleOnActivated: oldUrl= ", oldUrl);
+            await countTimeUrl(oldUrl);
+        }
     }
 
-
-    await browser.storage.local.set({ oldTab })
+    await browser.storage.local.set({ oldTabId: activeInfo.tabId })
+    
 }
 
 // listeners
