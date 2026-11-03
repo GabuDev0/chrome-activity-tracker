@@ -1,9 +1,23 @@
 console.log("chrome-activity-tracker: started")
 
+function getHostname(url) {    
+    try {
+        const u = new URL(url);
+        console.log(u);
+
+        // removes chrome://...
+        if (u.protocol == "https:" || u.protocol == "http:") {
+            return u.host;
+        }
+    } catch {
+        console.log("getHostname: invalid url");
+        return null;
+    }
+}
 async function countTimeUrl(url) {
     const day = new Date().toISOString().slice(0, 10); // "2026-11-02"
 
-    // data = { day: url }
+    // data = { day: { url: seconds } }
     const { data = {} } = await browser.storage.local.get("data")
     // startTime = { startTime }
     const { startTime } = await browser.storage.local.get("startTime");
@@ -12,8 +26,6 @@ async function countTimeUrl(url) {
     if (startTime) {
         const seconds = Math.round((now - startTime)/1000);
 
-        //console.log("startTime = ", startTime);
-        //console.log("now = ", now);
         console.log("seconds = ", seconds);
 
         data[day] = data[day] || {};
@@ -24,22 +36,25 @@ async function countTimeUrl(url) {
     await browser.storage.local.set({ data })
 }
 
-async function handleOnUpdated(tabId, changeInfo, tabInfo) {
-    // console.log("tabInfo.url: ", tabInfo.url);
+async function handleOnUpdated(tabId, changeInfo, tabInfo) { // bug: se lance quand même si un onglet s'actualise en étant inactif
+    // tabsUrl = { tabId: url }
+    const { tabsUrl = {} } = await browser.storage.local.get("tabsUrl"); // change name ?
 
-    // oldTab = { tabId: url }
-    const { oldTab = {} } = await browser.storage.local.get("oldTab"); // change name ?
-
-    const oldUrl = oldTab[tabId];
+    const oldUrl = tabsUrl[tabId];
 
     if (oldUrl) {
         console.log("handleOnUpdated: oldUrl= ", oldUrl);
         console.log("handleOnUpdated: newUrl= ", tabInfo.url);
-        await countTimeUrl(oldUrl);
+
+        const hostname = getHostname(oldUrl);
+        if (hostname) {
+            await countTimeUrl(hostname);
+        }
+        
     }
 
-    oldTab[tabId] = tabInfo.url;
-    await browser.storage.local.set({ oldTab })
+    tabsUrl[tabId] = tabInfo.url;
+    await browser.storage.local.set({ tabsUrl })
 
     // TODO: error handling
 
@@ -53,17 +68,22 @@ async function handleOnActivated(activeInfo) {
 
     if (oldTabId) {
         console.log(`Previous tab: ${oldTabId}`);
-        const { oldTab = {} } = await browser.storage.local.get("oldTab"); // change name ?
-        const oldUrl = oldTab[oldTabId];
+        const { tabsUrl = {} } = await browser.storage.local.get("tabsUrl"); // change name ?
+        const oldUrl = tabsUrl[oldTabId];
         if (oldUrl) {
             console.log("handleOnActivated: oldUrl= ", oldUrl);
-            await countTimeUrl(oldUrl);
+
+            const hostname = getHostname(oldUrl);
+            if (hostname) {
+                await countTimeUrl(hostname);
+            }
         }
     }
 
     await browser.storage.local.set({ oldTabId: activeInfo.tabId })
     
 }
+
 
 // listeners
 browser.tabs.onUpdated.addListener(handleOnUpdated);
